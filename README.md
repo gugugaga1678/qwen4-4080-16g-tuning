@@ -1,0 +1,103 @@
+# Qwen4-35B-A3B on RTX 4080 16GB — Strata tuning log
+
+> 一台 **RTX 4080 16GB + 32GB DDR5** 机器上，把 `Qwen4-35B-A3B`（MoE，35B 总参 / 3B 激活）跑出 **235-249 tok/s decode / 6,425 tok/s prefill** 的完整调优记录。
+>
+> 不是一个"跑起来了"的 demo，是一份**带实测数字、踩坑原因和回滚路径**的工作笔记。
+
+---
+
+## 硬件
+
+| 项 | 规格 |
+|---|---|
+| GPU | NVIDIA RTX 4080 16GB (`sm_89`, Ada) |
+| CPU | AMD Ryzen 9 9950X (16C/32T) |
+| RAM | 32GB DDR5 |
+| 模型 | `Qwen4-35B-A3B` IQ4_XS（MoE，256 experts，40 trunk layers） |
+
+## 最终成绩
+
+| 指标 | 起点 | 最终 | 提升 |
+|---|---:|---:|---:|
+| decode（长文） | 155.7 | **249.2** | **+60%** |
+| decode（散文） | — | 165.6 | — |
+| decode（推理） | — | 262.2 | — |
+| prefill 32K | 2,500 | **6,425** | **+157%** |
+| prefill 100K | — | 6,509 | — |
+| 多轮首 token | 2,017 ms | **29 ms** | **75×** |
+| 专家命中率 | 91.8% | 97.1% | — |
+
+> 所有对比都是**多轮取平均**，不是峰值。质量始终无损（只用 bit-exact 投机解码，不碰有损量化）。
+
+## 引擎
+
+自编译 **Strata**（`strata-q4-lite` 0.1.74.2, CUDA 12.6, `-DSTRATA_GEOMETRY=q4_lite`），并叠加 4 个上游 PR：
+
+| PR | 内容 | 状态 |
+|---|---|---|
+| [#7797](https://github.com/Niko1221/Strata/pull/7797) | DFlash2 geometry 泛化到 Qwen4 | 手工应用 |
+| [#7949](https://github.com/Niko1221/Strata/pull/7949) | prefill 捕获 block-input taps（+31%） | 手工应用 |
+| [#7996](https://github.com/Niko1221/Strata/pull/7996) | QSA/IQ4_XS 融合 prefill 内核 | 干净应用 |
+| [#7999](https://github.com/Niko1221/Strata/pull/7999) | DFlash2 >8 行 wide verify | 手工合并 6 处 |
+
+## 关键配置
+
+```jsonc
+{
+  "--spec": 5,                        // 投机窗口；实测 5 最优（16GB 卡）
+  "--draft-conf": 0.5,                // 草稿置信阈值
+  "--draft-tap": "block-input",       // DFlash2 的命门，缺就慢 21%
+  "--lookup-max-t": 16,               // 需要 -DSTRATA_WINDOW_MAX_T=16 编译
+  "--conversation-cache-mib": 2048,   // 多轮 75 倍加速
+  "--kv-resident": 32768,
+  "--pool-workers": 10,
+  "--vram-reserve-mib": 384,
+  "--prefill": "auto",
+  "--kv": "int8",
+  "--ple-io": "direct"
+}
+```
+
+完整配置见 [`configs/abiray-iq4xs.json`](configs/abiray-iq4xs.json)（模型路径已脱敏）。
+
+## 复现路径（摘要）
+
+1. 编译 Strata，应用上面 4 个 PR（注意 PR 基线都是未打 #7797 的 main）
+2. 下载 `Qwen4-35B-A3B` 的 IQ4_XS GGUF（Unsloth 或社区 abliterated 版）
+3. `qwen4_split_gguf.py` 切出 trunk40（去掉 blk.40 的 in-file MTP）
+4. `iq_pack.py --compat-bf16` 打包
+5. 按 `configs/` 里的模板启动
+
+**详细过程、每个 PR 的应用细节、以及 30+ 个踩坑记录，见 [PROGRESS.md](PROGRESS.md)。**
+
+## 踩坑精华（完整见 PROGRESS）
+
+| 坑 | 现象 | 根因 |
+|---|---|---|
+| `--spec 1` 无效 | 引擎 exit 2 | native IQ pack 要求 `T >= 2` |
+| DFlash2 参数被剥离 | 引擎命令行里没有 `--draft` | serve 三层 gating（model 名 / pack 目标 / 数据目录） |
+| DFlash2 只有 178 tok/s | 比 MTP 还慢 | 缺 `--draft-tap block-input` |
+| 长 prompt prefill 慢 | 400-800 tok/s | 只读几十个新 token，固定开销主导；冷读才是 6,000+ |
+| 模型名可乱写 | 写 `kujira` 也能调 | serve 不校验 model 字段，任何名字都用当前加载的模型 |
+| Kujira agent 死循环 | 截图重试 59 次 | Edge headless 在沙箱下 0x5 拒绝，模型不认「不可恢复」 |
+| 质量分高 ≠ agent 可靠 | Kujira 静态题更好但会循环 | abliteration 影响决策层 |
+
+## 模型选择（16GB 卡的残酷现实）
+
+| 档位 | 16GB 上可用性 |
+|---|---|
+| `UD-IQ4_XS` | ✅ **最佳**（Top-1 97.05%，KL 0.0207） |
+| `UD-Q4_K_M` | ✅ 可跑，慢 15-25% |
+| `UD-IQ3_XXS` | ✅ 更快，但有损（Top-1 96.44%） |
+| 官方 `.strata` Compact | ❌ 降智（Top-1 89.29%） |
+| 官方 `.strata` Balanced | ❌ 只有 10 tok/s（专家装不下） |
+
+## 免责声明
+
+- 所有数据来自单机单卡实测（n≥3，取中位/平均），**换硬件/驱动/引擎版本会变**。
+- PR 均未合并，手工 patch 会被官方更新覆盖。
+- 仓库不含任何 API key、token 或个人信息；所有本地路径已替换为 `<STRATA_ROOT>` / `<USER>` 占位符。
+
+---
+
+*记录于 2026-12-05。*
