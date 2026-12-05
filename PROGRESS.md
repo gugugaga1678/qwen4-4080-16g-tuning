@@ -300,7 +300,7 @@ python tools/convert/convert.py --gguf <model.gguf> --out <model.basalt> --compa
 
 **坑 6：WorkBuddy 持续刷 8080**
 - 现象：strata CPU 1018%（10 核满载），8080 有 130+ TIME_WAIT
-- 根因：`G:\WB-CN\WorkBuddy\WorkBuddy.exe`（PID 6188）在持续请求
+- 根因：`<WORKSPACE>\WorkBuddy\WorkBuddy.exe`（PID 6188）在持续请求
 - 教训：CPU 高先查客户端，别急着调 pool-workers
 
 **坑 7：prefill 测试方法错误**
