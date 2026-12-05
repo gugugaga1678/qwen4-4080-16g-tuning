@@ -11,8 +11,8 @@
 | 项 | 规格 |
 |---|---|
 | GPU | NVIDIA RTX 4080 16GB (`sm_89`, Ada) |
-| CPU | AMD Ryzen 9 9950X (16C/32T) |
-| RAM | 32GB DDR5 |
+| CPU | Intel Core i7-12700KF (12C/20T, 3.6 GHz) |
+| RAM | 32GB DDR5-6200 (2×16GB) |
 | 模型 | `Qwen4-35B-A3B` IQ4_XS（MoE，256 experts，40 trunk layers） |
 
 ## 最终成绩

@@ -691,7 +691,7 @@ ERROR: Failed to grant sandbox access to network context data directory
 ```
 --conversation-cache-mib 2048
 --kv-resident 16384      # 3522 取值，用户现在 32768
---pool-workers 15        # 9950X 16 核
+--pool-workers 15        # i7-12700KF (20 threads)
 ```
 
 ### 10.24 今日最终状态
