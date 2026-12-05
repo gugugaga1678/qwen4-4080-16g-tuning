@@ -716,3 +716,51 @@ ERROR: Failed to grant sandbox access to network context data directory
 6. **「质量分高」≠「agent 可靠」**（Kujira vs Abiray 的教训）
 7. **模型循环先查工具失败原因**，别怪引擎
 8. **社区数据只能参考**，同卡不同内存/CPU 结果差很大
+
+### 10.26 serve 不校验 model 名（重要坑）
+
+`/v1/chat/completions` 的 `model` 字段**完全不校验**：
+
+```
+model=qwen4-35b-a3b-kujira-iq4xs  → 实际返回 qwen4-35b-a3b-unc-iq4xs（Abiray）
+model=totally-fake-model-xyz     → 同样成功，返回当前加载的模型
+```
+
+**后果**：在客户端里写「kujira」会调用当前加载的任意模型，你以为在测 Kujira，实际可能是 Abiray。
+
+**确认方法**（三处）：
+1. 响应 JSON 的 `model` 字段（最可靠）
+2. `GET /v1/models` 返回的 `id`
+3. 启动器窗口标题 / `/metrics` 的 `engine.model`
+
+### 10.27 两个桌面启动器 + 配置统一
+
+桌面新增两个启动器，对应两套配置（**参数完全一致，只有模型路径不同**）：
+
+| 启动器 | 配置 | 模型 |
+|---|---|---|
+| `启动-Qwen4-Abiray-8080.bat` | `strata-qwen4-dflash2.json` | Abiray IQ4_XS |
+| `启动-Qwen4-Kujira-8080.bat` | `strata-qwen4-kujira.json` | Kujira UD-IQ4_XS |
+
+统一后的参数：
+
+```
+--spec 5 / --draft-conf 0.5 / --draft-tap block-input / --lookup-max-t 16
+--conversation-cache-mib 2048 / --kv-resident 32768
+--pool-workers 10 / --vram-reserve-mib 384 / --prefill auto
+```
+
+启动器特性：`chcp 65001`（中文不乱码）、检查引擎/配置/pack/trunk、检测 8080 占用、显示可用内存、等待加载后自动开页面。
+
+**注意**：两个模型共用 8080，**不能同时跑**，切换前必须 `taskkill /F /IM strata.exe`。
+
+### 10.28 发布到 GitHub + 隐私审查
+
+过程记录：
+1. 生成脱敏副本（`<STRATA_ROOT>` / `<WORKSPACE>` / `<USER>` 占位符）
+2. **深度扫描**发现 1 处真实泄露（`<WORKSPACE>`），已修复
+3. 推送到公开仓库 `qwen4-4080-16g-tuning`
+4. 用 token 推送后立即删除 token 文件、清理 remote URL
+
+**隐私结论**：0 个 API key、0 个邮箱、0 个用户名、0 个会话 ID、0 处真实路径。
+**剩余指纹**：硬件组合（i7-12700KF + RTX 4080 + 32GB DDR5-6200 + 286GB NVMe）——低风险，可被跨平台关联，用户选择不加固。
