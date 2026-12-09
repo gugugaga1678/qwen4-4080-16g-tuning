@@ -101,3 +101,31 @@
 ---
 
 *记录于 2026-12-05。*
+---
+
+## 2026-12 更新：STRATA 0.1.77 + BASALT 双引擎
+
+后续把引擎升到 **Strata 0.1.77（+ NVFP4 KV 补丁 PR #7983，自编译）**，并接入 **Basalt RTX40 fork v0.3.5**
+（上游 0.7.1 + Ada 补丁），同一台机器上两种引擎并跑对比。完整数据见 [docs/FINDINGS.md](docs/FINDINGS.md)。
+
+### 新数字
+
+| 场景 | STRATA | BASALT |
+|---|---:|---:|
+| Q5 代码 decode | 175 | 220（`--ple-io ram`）/ 197（`direct`） |
+| Q5 长思考 decode | 177 | 187 / 183 |
+| IQ4 代码 decode | 254 | 202 |
+| prefill 16K | ~4,800 | 5,850 |
+| 512K 上下文 | 可用 | 可用（KV ceiling 807,680） |
+
+### 新增内容
+
+- `launcher/`：双引擎图形控制台（tkinter，PyInstaller 单文件），STRATA 六档 + BASALT 两档，含预热/释放显存按钮。
+- `scripts/`：Basalt 压测、`--spec` 扫描、长文测试、引擎编译脚本。
+- `configs/`：六套 STRATA 预设（Q5 / IQ4 / SC117 / IQ3_S / 写小说 / 单位共享）。
+- `docs/FINDINGS.md`：温度策略、`--ple-io` 取舍、长上下文衰减、Windows 内存挂起限制等结论。
+
+### 两条已知限制
+
+- Basalt 官方 0.7.x 的 `hc_fp8` 量化包在 sm_89 上无法启动（FP8 读取依赖 sm_90+ TMA）；用 `--compat-bf16` 自转的包可跑。
+- Windows 上 Basalt 的 `POST /sleep` 返回 501：内存挂起依赖 Linux 专有的 CUDA 进程 checkpoint。

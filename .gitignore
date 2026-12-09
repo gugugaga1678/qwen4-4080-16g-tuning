@@ -4,4 +4,7 @@
 *.gguf
 *.bin
 __pycache__/
-*.pyc
+*.pycHANDOFF.md
+QWEN4_ROOT
+
+HANDOFF.md
