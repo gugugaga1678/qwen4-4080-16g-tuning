@@ -1,10 +1,14 @@
+# build / runtime artifacts
 *.log
+*.err
 *.exe
 *.pack
 *.gguf
 *.bin
 __pycache__/
-*.pycHANDOFF.md
-QWEN4_ROOT
+*.pyc
 
+# local-only: never publish (machine paths, session dumps, per-run settings)
 HANDOFF.md
+*.shared-settings.json
+QWEN4_ROOT
