@@ -30,7 +30,7 @@ B 期的数据才是当前这套（Q5 质量档、IQ4 主力、Basalt 8090）的
 | 取数 | `prompt N tokens = R reused + M read in X ms (Y tok/s), K generated in Z ms (W tok/s)` |
 | 独占 | 一个端口只跑一个客户端，避免串线（曾因此把别的会话的日志行当成本次结果） |
 
-## 2. 量化档位对照（**B 期 · 48GB**，同一会话、同一参数、512K + DFlash2 spec 5）
+## 2. 量化档位对照（**B 期 · 48GB**，同一会话、同一参数、512K + DFlash2 **spec 6 / conf 0.35**）
 
 | 档位 | 槽 / 占比 | 实测命中率 | 短输出 | 长输出 | 长思考 | prefill 26K | prefill 313K |
 |---|---|---:|---:|---:|---:|---:|---:|
@@ -82,6 +82,7 @@ DFlash2，Q5 散文 700 字，conf 0.5，两遍取平均：
 | decode | 112.3 | 114.3 | 113.4 | **118.9** | 116.9 | 116.8 | 103.4 | 107.8 | 121.6 |
 
 - 噪声带 ±10–20%，**spec 5 与 spec 10 在统计上不可区分**；spec 8 是低谷。
+- **当前四个 preset 统一是 --spec 6 --draft-conf 0.35**（args 与 user_args 都显式写了）；A 期扫描时用 5，两者差 2.0 tok/s（116.9 vs 118.9），不可区分。
 - 改用 MTP 投机（spec 2–10，长思考题）时接受率随 spec 单调降：88% → 69%，decode 197–216，**全面低于 DFlash2**。
 
 ## 5. DFlash2 的三个关键参数
@@ -164,7 +165,7 @@ DFlash2，Q5 散文 700 字，conf 0.5，两遍取平均：
 | 官方 `.strata` Compact / Balanced | Compact 降智（Top-1 89%）；Balanced 10 tok/s |
 | `--kv-grow` | 实际未启用（需同时给 `--vram-elastic` 或 `--batch`，0.8GB 空闲时任险） |
 | `--pipeline-windows 2` | decode −8~15% |
-| `--lookup-chain 4` | 源码会把 `spec 5` 强制改成 8（最差档） |
+| `--lookup-chain 4` | 源码会把 `spec 6` 推到 8（最差档） |
 | `STRATA_ROUTE_TAIL_SKIP` | +14.7% 但**有损**（KL 0.0126 / Top-1 −2.7pp） |
 | `STRATA_PREFILL_CPU_SHARE=0` | Q4 双赢，Q5 上 −19.5% |
 | `STRATA_PF_DM16=1` | prefill −3.0% |
