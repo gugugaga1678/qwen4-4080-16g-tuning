@@ -124,7 +124,7 @@ return {**kwargs, **effort_kwargs(self.reasoning_effort)}
 
 ```bash
 # 1) 两个包：Q5_K_XL（int8 + kv-resident）与官方 NVFP4（kv=nvfp4）
-# 2) 写 config（第 1 节模板），把 <PACKS> 换成自己的目录
+# 2) 写 config（第 1 节模板），把 `<PACKS>` 换成自己的目录
 basalt.exe serve --config multi.json --port 8090
 
 # 3) 确认两个模型都在
