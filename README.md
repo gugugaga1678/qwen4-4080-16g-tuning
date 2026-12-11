@@ -12,18 +12,18 @@
 | GPU | NVIDIA RTX 4080 16GB（`sm_89`, Ada, 716 GB/s） |
 | CPU | Intel Core i7-12700KF（12C/20T，无 AVX-512） |
 | RAM | 48GB DDR5 |
-| 引擎 | Strata **0.1.77**（+ NVFP4 KV 补丁 #7983，自编译） · Basalt-RTX40 **v0.3.6**（上游 0.7.2 + Ada 补丁） |
-| 端口 | 8080 = Strata（单模型六档） · 8090 = Basalt（**一个 serve 挂两个模型**，按名切换） |
+| 引擎 | **Strata 0.1.74.2 + 4 个 PR**（自编译，两套构建：`src/build-q4lite` 与 `main-src/engine/build-q4lite`）· Basalt-RTX40 **v0.3.6**（上游 0.7.2 + Ada 补丁） |
+| 端口 | **8080 = Strata**（六档：Q5 / Abiray IQ4 / SC117 / IQ3_S / 写小说 / 单位共享）· **8090 = Basalt**（一个 serve 挂两个模型，按名切换） |
 
 ### 日常 decode（三件套：短 512 / 长 1200 / 长思考 16000，温度 0.6）
 
 | 引擎 / 模型 | 短输出 | 长输出 | 长思考 |
 |---|---:|---:|---:|
-| **Basalt · 官方 NVFP4**（512K） | **191** | **176** | **250** |
+| **Strata · Abiray IQ4_XS**（512K，日常主力） | 158 | 175 | **254** |
+| Strata · Q5_K_XL | 114 | 138 | 171 |
+| **Basalt · 官方 NVFP4**（512K） | **191** | **176** | 250 |
 | Basalt · Abiray IQ4_XS | 176 | 165 | 194 |
 | Basalt · Q5_K_XL vision | 133 | 140 | 159 |
-| **Strata · Abiray IQ4_XS**（512K） | 158 | 175 | 254 |
-| Strata · Q5_K_XL | 114 | 138 | 171 |
 
 ### 428K 长 prompt prefill（同一 428,399 token 固定 prompt，`--prefill 32768`）
 
@@ -34,7 +34,16 @@
 | Basalt · Abiray IQ4_XS | 7,470 | 54.0 s |
 | Strata · Abiray IQ4_XS（最优） | 5,634 | 76.0 s |
 
-> 结论：**长上下文 prefill 用 Basalt，日常解码两者互有胜负**（Basalt 要 Q5/NVFP4 才有优势，IQ4 档 Strata 更强）。
+> 结论：**长思考 Strata 最强（254）**，短/长输出 Basalt NVFP4 更快；prefill 则是 Basalt 全面领先。
+
+### 分工
+
+| 场景 | 用哪个 |
+|---|---|
+| 日常对话、改代码、长思考 | **Strata 8080 · Abiray IQ4_XS**（6,217 专家槽，96–99% 命中） |
+| 质量优先 | Strata 8080 · Q5_K_XL（槽约 4,000，慢 30–50%） |
+| 30 万字长文档、一次性读入 | **Basalt 8090 · NVFP4**（9,160 tok/s，TTFT 47 s） |
+| 读图 / 视觉 | 两者都支持（Strata 走独立 vision 旁路，Basalt 用包内 mmproj） |
 
 ## 文档
 
@@ -47,7 +56,9 @@
 
 ## 当前栈
 
-- **Strata 0.1.77** 自编译（CUDA 12.6 / 13.5，`q4_lite`），叠加 NVFP4 KV 补丁（PR #7983，KV −45%、prefill −15~19%，本机只用它压显存）。
+- **Strata 0.1.74.2** 自编译，两套构建（`src/build-q4lite` / `main-src/engine/build-q4lite`）+ 4 个上游 PR
+  （#7797 / #7949 / #7996 / #7999），CUDA 12.6。0.1.77 + NVFP4 KV 补丁（#7983）另有一套实验构建：
+  KV 显存 −45%，但 prefill −15~19%，**未进主力**。
 - **Basalt-RTX40 v0.3.6**：上游 0.7.2 + Ada 补丁（`hc_fp8` 读取与 FP8 prefill GEMM 的 sm_89 回退）。
 - **启动器**：tkinter 单文件，PyInstaller 打包。Strata 六档 + Basalt 两档（代码 0.15 / 创作 0.6），两档都走 `serve --config`。
 - **8090 双模型**：`q5`（Q5_K_XL，`int8` + `kv-resident`）与 `nvfp4`（官方 NVFP4，`--kv nvfp4`），热切换 12–22 秒。
