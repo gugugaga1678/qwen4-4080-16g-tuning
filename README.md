@@ -129,3 +129,38 @@
 
 - Basalt 官方 0.7.x 的 `hc_fp8` 量化包在 sm_89 上无法启动（FP8 读取依赖 sm_90+ TMA）；用 `--compat-bf16` 自转的包可跑。
 - Windows 上 Basalt 的 `POST /sleep` 返回 501：内存挂起依赖 Linux 专有的 CUDA 进程 checkpoint。
+
+---
+
+## 2026-12 更新二：单进程双模型 + NVFP4 KV
+
+Basalt-RTX40 升到 **v0.3.6**（上游 0.7.2 + Ada 补丁）后，8090 改成**一个 serve 挂两个模型**，
+按模型名热切换，端口与进程都不变。完整配置与实测见
+[docs/DEPLOY-8090-MULTI.md](docs/DEPLOY-8090-MULTI.md)。
+
+### 新数字（同一 428,399 token prompt，512K，`--prefill 32768`）
+
+| KV 格式 | prefill | TTFT | 428K 时专家槽 | `kv_room` |
+|---|---:|---:|---:|---:|
+| `int8` | 9,120 | 47.5 s | 3,387 | 5.86 GiB |
+| **`nvfp4`** | **9,160** | **47.1 s** | **4,538** | **3.53 GiB** |
+
+- NVFP4 的 KV 每位置 7,680 B（int8 为 12,493 B）：512K 下 KV 预留从 5.86 GiB 降到 3.53 GiB，
+  多出约 1,150 个专家槽，**prefill 不掉**。
+- 对 0.7.0+ 布局的包**不能**加 `--kv-resident`：KV 会膨胀到 1.02 GiB/slot 落 RAM，
+  decode 从 160 掉到 25。这一点在文档里单独成节。
+
+### 双模型
+
+| 模型 | 包 | KV | 定位 |
+|---|---|---|---|
+| `q5` | Q5_K_XL (42 GiB) | `int8` + `kv-resident 32768` | 质量优先 |
+| `nvfp4` | 官方 NVFP4 (32 GiB) | `nvfp4` | 长文 / 速度 |
+
+启动器两档（代码 0.15 / 创作 0.6）都改为 `serve --config <FILE>`，加模型只改配置、不重打包。
+
+### effort 档位
+
+`output_config.effort` 映射到模板的 `reasoning_effort`；Qwen4 模板只认 `xhigh/high/low/off`，
+旧的 `max`/`medium` 映射已修正。实测 `xhigh` 的输出量约为 `high` 的 2.5–3 倍，decode 速度不变。
+`--reasoning-effort` 可改成强制语义，把某个模型钉死在固定档。
