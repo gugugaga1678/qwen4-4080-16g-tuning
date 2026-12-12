@@ -166,7 +166,7 @@ KV 格式对槽位的影响（B 期，512K）：
 |---|---|
 | 日常对话、改代码、长思考（≤512K） | **Strata 8080 · Abiray IQ4_XS**（6,217 槽，96–99% 命中） |
 | 质量优先 | Strata 8080 · Q5_K_XL（槽约 4,000，慢 30–50%） |
-| 30 万字长文档、一次性读入 | **Basalt 8090 · NVFP4**（9,160 tok/s，TTFT 47 s） |
+| 30 万字长文档、一次性读入 | **Basalt 8090 · NVFP4**（prefill 9,147 tok/s @v0.3.6 / 9,160 @v0.3.7，TTFT 47 s） |
 | 读图 / 视觉 | 两者都支持（Strata 走独立 vision 旁路，Basalt 用包内 mmproj） |
 
 ## 文档
@@ -176,6 +176,7 @@ KV 格式对槽位的影响（B 期，512K）：
 | [docs/STRATA-BUILD.md](docs/STRATA-BUILD.md) | **实现路线**：引擎/4 个 PR、pack 打包、PLE 外挂、运行时参数、512K 的依据 |
 | [docs/STRATA-TUNING.md](docs/STRATA-TUNING.md) | **优化路线与全量数据**：量化对照、prefill、spec、温度、KV、多轮、放弃项（分 32/48GB 两期） |
 | [docs/DEPLOY-8090-MULTI.md](docs/DEPLOY-8090-MULTI.md) | Basalt 单进程双模型、`--kv nvfp4`、`--kv-resident` 的坑、effort 映射 |
+| [docs/BASALT-ENGINES.md](docs/BASALT-ENGINES.md) | **Basalt 三个 Ada 分支**（v0.3.6 / v0.3.7 / Basalt-Ada）× 三个档位的 decode 与 prefill 全矩阵，以及按档位组合的结论 |
 | [docs/FINDINGS.md](docs/FINDINGS.md) | 温度策略、`--ple-io` 取舍、长上下文衰减、Windows 内存挂起限制 |
 | [PROGRESS.md](PROGRESS.md) | 全历史：每个 PR、每次参数扫描、30+ 个踩坑记录 |
 | [`configs/`](configs/) · [`launcher/`](launcher/) · [`scripts/`](scripts/) | 预设配置、图形启动器、压测脚本 |
@@ -186,8 +187,11 @@ KV 格式对槽位的影响（B 期，512K）：
   （#7797 / #7949 / #7996 / #7999），CUDA 12.6。0.1.77 + NVFP4 KV 补丁（#7983）另有一套实验构建：
   KV 显存 −45%，但 prefill −15~19%，未进主力。
 - **Basalt-RTX40 v0.3.6**：上游 0.7.2 + Ada 补丁（`hc_fp8` 读取与 FP8 prefill GEMM 的 sm_89 回退）。
+  另有 v0.3.7（上游 0.7.3）与 Basalt-Ada（0.7.2-ada.6）的实测对照：**decode 退步、prefill 反而更快**，
+  三个档位各有一个最优引擎，没有全赢 —— 见 [docs/BASALT-ENGINES.md](docs/BASALT-ENGINES.md)。
 - **启动器**：tkinter 单文件，PyInstaller 打包。Strata 六档 + Basalt 两档（代码 0.15 / 创作 0.6），两档都走 `serve --config`。
-- **8090 双模型**：`q5`（Q5_K_XL，`int8` + `kv-resident`）与 `nvfp4`（官方 NVFP4，`--kv nvfp4`），热切换 12–22 秒。
+- **8090 三模型**：`q5`（Q5_K_XL，`int8` + `kv-resident`）、`nvfp4`（官方 NVFP4，`--kv nvfp4`）与
+  `iq4`（Abiray IQ4_XS，`--kv nvfp4`，需在该条目关掉 `vision`），热切换 12–22 秒。
 
 ## 模型选择（16GB 卡的现实）
 
