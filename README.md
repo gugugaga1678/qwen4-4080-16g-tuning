@@ -177,6 +177,7 @@ KV 格式对槽位的影响（B 期，512K）：
 | [docs/STRATA-TUNING.md](docs/STRATA-TUNING.md) | **优化路线与全量数据**：量化对照、prefill、spec、温度、KV、多轮、放弃项（分 32/48GB 两期） |
 | [docs/DEPLOY-8090-MULTI.md](docs/DEPLOY-8090-MULTI.md) | Basalt 单进程双模型、`--kv nvfp4`、`--kv-resident` 的坑、effort 映射 |
 | [docs/BASALT-ENGINES.md](docs/BASALT-ENGINES.md) | **Basalt 三个 Ada 分支**（v0.3.6 / v0.3.7 / Basalt-Ada）× 三个档位的 decode 与 prefill 全矩阵，以及按档位组合的结论 |
+| [docs/BENCH-VS-COMMUNITY.md](docs/BENCH-VS-COMMUNITY.md) | **与社区同档配置的实测对比**：六种引擎/参数组合的完整 bench 矩阵、ple-io 冷启动机制、结构化 vs 自由代码的口径勘误 |
 | [docs/FINDINGS.md](docs/FINDINGS.md) | 温度策略、`--ple-io` 取舍、长上下文衰减、Windows 内存挂起限制 |
 | [PROGRESS.md](PROGRESS.md) | 全历史：每个 PR、每次参数扫描、30+ 个踩坑记录 |
 | [`configs/`](configs/) · [`launcher/`](launcher/) · [`scripts/`](scripts/) | 预设配置、图形启动器、压测脚本 |
